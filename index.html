@@ -7,8 +7,8 @@
 <meta name="description" content="Tortas, bolos, cheesecakes e doces finos feitos no dia, com as receitas da vó Cida. Peça online e receba em casa.">
 <meta name="theme-color" content="#5f1622">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%235f1622'/%3E%3Cpath d='M32 48S17 38.8 17 28.5C17 23 21.2 19.4 26.4 19.4c2.3 0 4.2.9 5.6 2.6 1.4-1.7 3.3-2.6 5.6-2.6C42.8 19.4 47 23 47 28.5 47 38.8 32 48 32 48Z' fill='%23fbf1e6'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261121f">
-<link rel="stylesheet" href="theme.css?v=20261121f">
+<link rel="stylesheet" href="styles.css?v=20261222a">
+<link rel="stylesheet" href="theme.css?v=20261222a">
 </head>
 <body>
 <div class="aurora" aria-hidden="true">
@@ -50,6 +50,7 @@
   <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V3.5h10V9M7 17H4.5V9.5h15V17H17M7 14h10v6.5H7z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M16.5 11.5h2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10" width="15" height="10.5" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10M12 14v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-exit" viewBox="0 0 24 24"><path d="M13.5 4.5h3.2a2.8 2.8 0 0 1 2.8 2.8v9.4a2.8 2.8 0 0 1-2.8 2.8h-3.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M9.4 8.4 5.8 12l3.6 3.6M5.9 12h8.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-package" viewBox="0 0 24 24"><path d="m12 3 8.5 4.5v9L12 21l-8.5-4.5v-9L12 3Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m3.8 7.7 8.2 4.4 8.2-4.4M12 12.1V21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
   <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3.5 12.2V4.5h7.7l9.3 9.3-7.7 7.7-9.3-9.3Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="8" cy="9" r="1.4" fill="currentColor"/></symbol>
   <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V5M4 20h16M8 16v-4M12.5 16V8M17 16v-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
@@ -260,7 +261,6 @@
         </nav>
         <div class="admin-side-foot">
           <button type="button" class="side-link" id="btnVerLoja"><svg><use href="#i-external"/></svg> Ver loja</button>
-          <button type="button" class="side-link" id="btnSairAdmin"><svg><use href="#i-lock"/></svg> Sair</button>
           <p class="side-version mono">v1.0 · admin</p>
         </div>
       </aside>
@@ -277,6 +277,7 @@
             </label>
             <button class="btn btn-soft" id="btnAdminLoja" type="button"><svg><use href="#i-external"/></svg> Ver loja</button>
             <div class="admin-user" title="Administrador da conta"><span>AD</span><small>admin</small></div>
+            <button class="btn btn-soft btn-exit" id="btnSairAdmin" type="button" title="Sair do painel"><svg><use href="#i-exit"/></svg> Sair</button>
           </div>
         </header>
         <div class="admin-content" id="adminContent"></div>
@@ -334,6 +335,6 @@
 <script src="assets/vendor/jspdf.umd.min.js"></script>
 <script src="assets/vendor/jspdf.plugin.autotable.min.js"></script>
 <script src="assets/vendor/xlsx.full.min.js"></script>
-<script src="app.js?v=20261121f"></script>
+<script src="app.js?v=20261222a"></script>
 </body>
 </html>
