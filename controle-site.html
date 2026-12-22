@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Controle do site — Amor em Pedaços</title>
+<style>
+  :root {
+    --bg: #1a0d0f;
+    --card: #241418;
+    --line: rgba(255, 255, 255, .1);
+    --ink: #fbf1e6;
+    --muted: #b49a97;
+    --red: #b3261e;
+    --gold: #d9b36a;
+    --green: #4f9d55;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+  }
+  .card {
+    width: 100%; max-width: 480px; background: var(--card);
+    border: 1px solid var(--line); border-radius: 16px; padding: 28px;
+  }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { font-size: 13px; color: var(--muted); margin: 0 0 20px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 14px 0 5px; }
+  input {
+    width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
+    background: #1e1013; color: var(--ink); font-size: 14px; outline: none;
+  }
+  input:focus { border-color: var(--gold); }
+  .status {
+    display: flex; align-items: center; gap: 10px; margin: 20px 0 6px;
+    padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line);
+    background: #1e1013; font-size: 15px; font-weight: 600;
+  }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--muted); flex: none; }
+  .status.on .dot { background: var(--green); }
+  .status.off .dot { background: var(--red); }
+  .status small { font-weight: 400; color: var(--muted); font-size: 12px; }
+  .actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+  button {
+    flex: 1; min-width: 120px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line);
+    font-size: 14px; font-weight: 700; cursor: pointer; color: var(--ink); background: #332024;
+  }
+  button:hover { filter: brightness(1.15); }
+  button:disabled { opacity: .5; cursor: wait; }
+  button.danger { background: var(--red); border-color: var(--red); color: #fff; }
+  button.ok { background: var(--green); border-color: var(--green); color: #fff; }
+  button.gold { background: var(--gold); border-color: var(--gold); color: #241418; }
+  .msg { margin-top: 14px; font-size: 13px; line-height: 1.5; min-height: 20px; color: var(--muted); }
+  .msg.error { color: #ff8a80; }
+  .msg.success { color: #9ccc9c; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Controle do site</h1>
+  <p class="sub">Amor em Pedaços — desligar e religar sem mexer no cardápio, pedidos ou configurações.</p>
+
+  <label for="url">Endereço do Supabase</label>
+  <input id="url" type="text" autocomplete="off">
+
+  <label for="pubkey">Chave pública (publishable)</label>
+  <input id="pubkey" type="text" autocomplete="off">
+
+  <label for="ctrlkey">Chave de controle</label>
+  <input id="ctrlkey" type="password" autocomplete="off">
+
+  <div class="status" id="status"><span class="dot"></span><span id="statusText">Não verificado</span></div>
+  <small style="color:var(--muted);font-size:12px;" id="statusDetail">Clique em “Verificar estado” para saber como o site está agora.</small>
+
+  <div class="actions">
+    <button type="button" class="gold" id="btnCheck">Verificar estado</button>
+    <button type="button" class="danger" id="btnOff">Desligar o site</button>
+    <button type="button" class="ok" id="btnOn">Religar o site</button>
+  </div>
+
+  <div class="msg" id="msg"></div>
+</div>
+
+<script>
+(function () {
+  var LS = 'doce-controle';
+  var DEFAULTS = {
+    url: 'https://uanrqgnsrfvcxdwtenjy.supabase.co',
+    pubkey: 'sb_publishable_fG0B8csKs73RiZwcEQoOAg_zT_Jx2jE'
+  };
+  var $ = function (id) { return document.getElementById(id); };
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem(LS) || '{}'); } catch (e) { saved = {}; }
+  $('url').value = saved.url || DEFAULTS.url;
+  $('pubkey').value = saved.pubkey || DEFAULTS.pubkey;
+  $('ctrlkey').value = saved.ctrlkey || '';
+
+  function persist() {
+    localStorage.setItem(LS, JSON.stringify({
+      url: $('url').value.trim().replace(/\/+$/, ''),
+      pubkey: $('pubkey').value.trim(),
+      ctrlkey: $('ctrlkey').value.trim()
+    }));
+  }
+
+  function setMsg(text, kind) {
+    var m = $('msg');
+    m.textContent = text || '';
+    m.className = 'msg' + (kind ? ' ' + kind : '');
+  }
+
+  function setStatus(state, detail) {
+    var s = $('status');
+    s.className = 'status' + (state ? ' ' + state : '');
+    $('statusText').textContent = state === 'on' ? 'Site ATIVO' : state === 'off' ? 'Site DESLIGADO' : 'Não verificado';
+    $('statusDetail').textContent = detail || '';
+  }
+
+  function busy(on) {
+    ['btnCheck', 'btnOff', 'btnOn'].forEach(function (id) { $(id).disabled = on; });
+  }
+
+  function rpc(fn, body) {
+    return fetch($('url').value.trim().replace(/\/+$/, '') + '/rest/v1/rpc/' + fn, {
+      method: 'POST',
+      headers: {
+        apikey: $('pubkey').value.trim(),
+        Authorization: 'Bearer ' + $('pubkey').value.trim(),
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(body || {})
+    }).then(function (res) {
+      return res.text().then(function (txt) {
+        var data = null;
+        try { data = txt ? JSON.parse(txt) : null; } catch (e) { /* ignore */ }
+        if (!res.ok) {
+          var message = data && data.message ? data.message : ('HTTP ' + res.status);
+          throw new Error(message);
+        }
+        return data;
+      });
+    });
+  }
+
+  function explain(err) {
+    var m = String((err && err.message) || err);
+    if (m.indexOf('chave_nao_configurada') >= 0) return 'Ainda não há chave de controle no banco. Rode no SQL Editor: update public.de_private set control_key = \'sua-chave\' where id = 1;';
+    if (m.indexOf('chave_invalida') >= 0) return 'Chave de controle incorreta. Confira a chave definida no banco.';
+    if (m.indexOf('chave_ausente') >= 0) return 'Informe a chave de controle.';
+    if (m.indexOf('PGRST202') >= 0 || m.indexOf('Could not find the function') >= 0 || m.indexOf('does not exist') >= 0) return 'O banco ainda não foi configurado. Rode o arquivo scripts/supabase-setup.sql no SQL Editor do Supabase.';
+    if (m.indexOf('Failed to fetch') >= 0 || m.indexOf('NetworkError') >= 0) return 'Sem conexão com o Supabase (rede ou endereço errado).';
+    return 'Falhou: ' + m;
+  }
+
+  function check() {
+    persist(); busy(true); setMsg('');
+    rpc('de_public_catalog').then(function (cat) {
+      busy(false);
+      if (cat && cat.disabled === true) {
+        setStatus('off', 'O site está fora do ar para todos neste momento.');
+        setMsg('Estado atualizado: site desligado.', 'success');
+      } else {
+        var n = cat && Array.isArray(cat.products) ? cat.products.length : 0;
+        setStatus('on', n + ' produto(s) no cardápio publicados.');
+        setMsg('Estado atualizado: site ativo.', 'success');
+      }
+    }).catch(function (e) {
+      busy(false);
+      setStatus('', 'Não foi possível consultar agora.');
+      setMsg(explain(e), 'error');
+    });
+  }
+
+  function toggle(disabled) {
+    persist();
+    var key = $('ctrlkey').value.trim();
+    if (!key) { setMsg('Informe a chave de controle.', 'error'); return; }
+    busy(true); setMsg(disabled ? 'Desligando o site…' : 'Religando o site…');
+    rpc('de_toggle_site', { p_key: key, p_disabled: disabled }).then(function (active) {
+      busy(false);
+      if (active === false) {
+        setStatus('off', 'O site está fora do ar para todos neste momento.');
+        setMsg('Site desligado. Nenhum dado foi apagado — ao religar, tudo volta exatamente como estava.', 'success');
+      } else {
+        setStatus('on', 'O site voltou ao ar.');
+        setMsg('Site religado. Cardápio, pedidos e configurações continuam os mesmos.', 'success');
+      }
+    }).catch(function (e) {
+      busy(false);
+      setMsg(explain(e), 'error');
+    });
+  }
+
+  $('btnCheck').addEventListener('click', check);
+  $('btnOff').addEventListener('click', function () { toggle(true); });
+  $('btnOn').addEventListener('click', function () { toggle(false); });
+  check();
+})();
+</script>
+</body>
+</html>
