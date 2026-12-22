@@ -27,7 +27,7 @@ Os pedidos, o cardápio e as avaliações ficam sincronizados na nuvem, então a
 Para ativar (uma única vez):
 
 1. Entre em <https://supabase.com/dashboard> com a conta GitHub `sistemaamiapp-coder`.
-2. Abra o projeto `uanrqgnsrfvcxdwtenjy`.
+2. Abra o projeto `obrptfxagnzwhshgljjr`.
 3. Vá em **SQL Editor → New query**, cole todo o conteúdo de `scripts/supabase-setup.sql` e clique em **Run**.
 4. Abra o site, entre no painel com o PIN `1234` e o cardápio inicial será publicado automaticamente na nuvem.
 

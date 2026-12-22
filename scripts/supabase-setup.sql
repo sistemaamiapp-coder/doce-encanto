@@ -12,6 +12,13 @@ create table if not exists public.de_private (
 insert into public.de_private (id, admin_pin) values (1, '1234')
   on conflict (id) do nothing;
 
+alter table public.de_private add column if not exists site_disabled boolean not null default false;
+alter table public.de_private add column if not exists control_key text;
+
+-- Depois de rodar este arquivo, defina a chave de controle do site
+-- (a mesma chave usada na página "Controle do site"):
+-- update public.de_private set control_key = 'sua-chave-forte' where id = 1;
+
 create table if not exists public.de_settings (
   id int primary key default 1 check (id = 1),
   data jsonb not null default '{}'::jsonb,
@@ -73,10 +80,30 @@ returns boolean language sql stable security definer set search_path = public as
   select exists(select 1 from de_private where id = 1 and admin_pin = p_pin)
 $$;
 
+create or replace function public.de_is_disabled()
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select site_disabled from de_private where id = 1), false)
+$$;
+
+-- Troca o estado do site usando a chave de controle (devolve true se o site ficou ativo)
+create or replace function public.de_toggle_site(p_key text, p_disabled boolean)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare
+  v_key text;
+begin
+  if p_key is null or p_key = '' then raise exception 'chave_ausente'; end if;
+  select control_key into v_key from de_private where id = 1;
+  if v_key is null then raise exception 'chave_nao_configurada'; end if;
+  if v_key is distinct from p_key then raise exception 'chave_invalida'; end if;
+  update de_private set site_disabled = coalesce(p_disabled, false), updated_at = now() where id = 1;
+  return not coalesce(p_disabled, false);
+end $$;
+
 -- Catálogo público (sem dados privados)
 create or replace function public.de_public_catalog()
 returns jsonb language sql stable security definer set search_path = public as $$
-  select jsonb_build_object(
+  select case when de_is_disabled() then jsonb_build_object('disabled', true)
+  else jsonb_build_object(
     'settings', coalesce((select data from de_settings where id = 1), '{}'::jsonb),
     'categories', coalesce((
       select jsonb_agg(jsonb_build_object('id', id, 'name', name, 'icon', icon) order by sort)
@@ -91,14 +118,16 @@ returns jsonb language sql stable security definer set search_path = public as $
       select jsonb_agg(r.data order by r.created_at desc)
       from (select data, created_at from de_reviews where approved order by created_at desc limit 60) r
     ), '[]'::jsonb)
-  )
+  ) end
 $$;
 
 -- Login do administrador (verifica o PIN no servidor)
 create or replace function public.de_admin_check(p_pin text)
-returns boolean language sql stable security definer set search_path = public as $$
-  select de_check_pin(p_pin)
-$$;
+returns boolean language plpgsql stable security definer set search_path = public as $$
+begin
+  if de_is_disabled() then raise exception 'site_desativado'; end if;
+  return de_check_pin(p_pin);
+end $$;
 
 -- Pedidos e avaliações completos para o painel
 create or replace function public.de_admin_data(p_pin text)
@@ -273,6 +302,10 @@ end $$;
 
 -- ---------- permissões ----------
 revoke all on function public.de_check_pin(text) from public, anon, authenticated;
+revoke all on function public.de_is_disabled() from public, anon, authenticated;
+
+revoke all on function public.de_toggle_site(text, boolean) from public;
+grant execute on function public.de_toggle_site(text, boolean) to anon;
 
 revoke all on function public.de_public_catalog() from public;
 grant execute on function public.de_public_catalog() to anon;

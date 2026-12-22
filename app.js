@@ -57,8 +57,8 @@ const ADMIN_TAB_KEY = 'doceEncanto.adminTab.v1';
 const GEO_KEY = 'doceEncanto.geo.v1';
 
 /* Banco online (Supabase). A chave publicável é pública por design. */
-const CLOUD_URL = 'https://uanrqgnsrfvcxdwtenjy.supabase.co';
-const CLOUD_KEY = 'sb_publishable_fG0B8csKs73RiZwcEQoOAg_zT_Jx2jE';
+const CLOUD_URL = 'https://obrptfxagnzwhshgljjr.supabase.co';
+const CLOUD_KEY = 'sb_publishable_Cxn5sVTAQf-gOBr0WJjzpQ_AN_l2kxz';
 
 const APP_IMAGES = [
   'assets/img/hero-amor.jpg', 'assets/img/bolo-morango.jpg', 'assets/img/bolo-natal.jpg',
@@ -298,6 +298,7 @@ const state = {
   pendingConfirm: null,
   cloud: false,
   cloudCatalogEmpty: false,
+  siteDisabled: false,
   adminPin: '',
   cloudSyncTimer: null,
   adminTimer: null,
@@ -382,6 +383,10 @@ async function cloudBootstrap() {
     const cat = await cloudRpc('de_public_catalog');
     if (!cat) throw new Error('empty');
     state.cloud = true;
+    if (cat.disabled === true) {
+      state.siteDisabled = true;
+      return true;
+    }
     const hasCatalog = Array.isArray(cat.products) && cat.products.length > 0;
     state.cloudCatalogEmpty = !hasCatalog;
     if (hasCatalog) {
@@ -442,7 +447,13 @@ async function adminLogin(pin) {
   let ok = false;
   if (state.cloud) {
     try { ok = !!(await cloudRpc('de_admin_check', { p_pin: pin })); }
-    catch (e) { ok = false; }
+    catch (e) {
+      ok = false;
+      if (String((e && e.message) || '').indexOf('site_desativado') >= 0) {
+        state.siteDisabled = true;
+        renderSiteOffline();
+      }
+    }
   } else {
     ok = pin === String(data.settings.adminPin);
   }
@@ -3161,6 +3172,20 @@ function bindGlobal() {
 /* ------------------------------------------------------------
    19. Inicialização
    ------------------------------------------------------------ */
+function renderSiteOffline() {
+  const fab = document.getElementById('cartFab');
+  if (fab) fab.remove();
+  const wrap = document.createElement('div');
+  wrap.id = 'siteOffline';
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:3000;display:flex;align-items:center;justify-content:center;background:var(--cream,#fbf6f0);padding:24px;';
+  wrap.innerHTML = '<div style="max-width:440px;text-align:center;">'
+    + '<div style="width:56px;height:6px;border-radius:99px;background:var(--grad,#8a2439);margin:0 auto 22px;"></div>'
+    + '<h1 style="font-family:var(--font-display,Georgia,serif);font-size:24px;color:var(--ink,#2c1b1c);margin:0 0 10px;font-weight:800;">Loja temporariamente indisponível</h1>'
+    + '<p style="font-size:14px;color:var(--muted,#8a6c6b);line-height:1.6;margin:0;">O site está em manutenção neste momento. Volte em breve.</p>'
+    + '</div>';
+  document.body.appendChild(wrap);
+}
+
 async function init() {
   data = loadData();
   state.cart = loadJSON(CART_KEY, []);
@@ -3183,6 +3208,11 @@ async function init() {
 
   bindGlobal();
   await cloudBootstrap();
+
+  if (state.siteDisabled) {
+    renderSiteOffline();
+    return;
+  }
 
   if (state.adminAuthed && state.cloud && !state.adminPin) {
     state.adminAuthed = false;
