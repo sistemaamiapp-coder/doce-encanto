@@ -13,11 +13,12 @@ insert into public.de_private (id, admin_pin) values (1, '1234')
   on conflict (id) do nothing;
 
 alter table public.de_private add column if not exists site_disabled boolean not null default false;
-alter table public.de_private add column if not exists control_key text;
+alter table public.de_private add column if not exists admin_email text;
+alter table public.de_private drop column if exists control_key;
 
--- Depois de rodar este arquivo, defina a chave de controle do site
--- (a mesma chave usada na página "Controle do site"):
--- update public.de_private set control_key = 'sua-chave-forte' where id = 1;
+-- E-mail da conta de autenticação autorizada a desligar/religar o site
+update public.de_private set admin_email = 'sistemaamiapp@gmail.com'
+  where id = 1 and admin_email is null;
 
 create table if not exists public.de_settings (
   id int primary key default 1 check (id = 1),
@@ -85,16 +86,17 @@ returns boolean language sql stable security definer set search_path = public as
   select coalesce((select site_disabled from de_private where id = 1), false)
 $$;
 
--- Troca o estado do site usando a chave de controle (devolve true se o site ficou ativo)
-create or replace function public.de_toggle_site(p_key text, p_disabled boolean)
+-- Troca o estado do site usando a sessão de administrador (devolve true se o site ficou ativo)
+drop function if exists public.de_toggle_site(text, boolean);
+create or replace function public.de_toggle_site(p_disabled boolean)
 returns boolean language plpgsql security definer set search_path = public as $$
 declare
-  v_key text;
+  v_email text := auth.jwt() ->> 'email';
 begin
-  if p_key is null or p_key = '' then raise exception 'chave_ausente'; end if;
-  select control_key into v_key from de_private where id = 1;
-  if v_key is null then raise exception 'chave_nao_configurada'; end if;
-  if v_key is distinct from p_key then raise exception 'chave_invalida'; end if;
+  if v_email is null then raise exception 'nao_autenticado'; end if;
+  if v_email is distinct from (select admin_email from de_private where id = 1) then
+    raise exception 'sem_permissao';
+  end if;
   update de_private set site_disabled = coalesce(p_disabled, false), updated_at = now() where id = 1;
   return not coalesce(p_disabled, false);
 end $$;
@@ -304,8 +306,8 @@ end $$;
 revoke all on function public.de_check_pin(text) from public, anon, authenticated;
 revoke all on function public.de_is_disabled() from public, anon, authenticated;
 
-revoke all on function public.de_toggle_site(text, boolean) from public;
-grant execute on function public.de_toggle_site(text, boolean) to anon;
+revoke all on function public.de_toggle_site(boolean) from public, anon;
+grant execute on function public.de_toggle_site(boolean) to authenticated;
 
 revoke all on function public.de_public_catalog() from public;
 grant execute on function public.de_public_catalog() to anon;
